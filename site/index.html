@@ -330,6 +330,18 @@ html body .sidebar-logout{color:#fff}
             const emailAddr = String(result.email || '').trim();
 
             sessionStorage.setItem('soToken', result.token || '');
+            sessionStorage.removeItem('soPerson');
+            // Drop orders cached by whoever used this browser before.
+            await new Promise(done => {
+                const open = indexedDB.open('prostarmCRM', 1);
+                open.onupgradeneeded = () => open.result.createObjectStore('kv');
+                open.onerror = done;
+                open.onsuccess = () => {
+                    const tx = open.result.transaction('kv', 'readwrite'), store = tx.objectStore('kv');
+                    store.getAllKeys().onsuccess = e => e.target.result.filter(k => k !== 'simulatedDBLastUID').forEach(k => store.delete(k));
+                    tx.oncomplete = () => { open.result.close(); done(); };
+                };
+            });
             sessionStorage.setItem('loggedInUser', fullName);
             sessionStorage.setItem('loggedInEmail', emailAddr);
             sessionStorage.setItem('userLevel', level);
@@ -7327,8 +7339,31 @@ function soGuard(){
   if(typeof u!=='string'||!u.includes('.powerplatform.com')||window.__page==='login.html')return send(u,o);
   const r=await send(u+'&token='+encodeURIComponent(sessionStorage.getItem('soToken')||''),o);
   if(r.status===401){sessionStorage.clear();alert('Session expired. Please sign in again.');parent.go('login.html');}
+  if(r.ok&&u.includes('0b942dceb89947d6acee254bf7cd7cde')&&sessionStorage.getItem('userLevel')==='Manager'&&window.__page!=='Index.html'){
+   const all=await r.json();
+   const who=o=>String((o['Sales Order']||{})['Sales Person Name']||'').trim();
+   const pick=sessionStorage.getItem('soPerson')||'';
+   soFilter([...new Set(all.map(who).filter(Boolean))].sort(),pick);
+   return new Response(JSON.stringify(pick?all.filter(o=>who(o)===pick):all),{status:200,headers:{'Content-Type':'application/json'}});
+  }
   return r;
  };
+ function soFilter(names,pick){
+  const bar=document.querySelector('.so-top');if(!bar||bar.querySelector('select'))return;
+  const sel=document.createElement('select');
+  sel.setAttribute('aria-label','Sales person');
+  sel.style.cssText='position:absolute;right:26px;top:10px;width:240px';
+  sel.add(new Option('All sales persons',''));
+  if(pick&&!names.includes(pick))names.push(pick);
+  names.forEach(n=>sel.add(new Option(n,n)));
+  sel.value=pick;
+  sel.onchange=()=>{sessionStorage.setItem('soPerson',sel.value);parent.render();};
+  bar.appendChild(sel);
+ }
+ addEventListener('load',()=>{
+  const box=window.__page==='Index.html'&&document.getElementById('salesPersonName');
+  if(box&&sessionStorage.getItem('userLevel')!=='Manager'){box.value=sessionStorage.getItem('loggedInUser')||'';box.readOnly=true;box.removeAttribute('list');}
+ });
 }
 function render(){
  let [p,q='']=location.hash.slice(1).split('?');
