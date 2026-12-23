@@ -6877,6 +6877,13 @@ async function idbDelete(key) {
             th, td { padding: 4px 6px !important; } 
         }
     </style>
+<style>
+/* Product Line Items: text left, counts centred, money right */
+#p-productTable th { white-space: nowrap; text-align: left !important; }
+#p-productTable :is(th, td):is(:nth-child(5), :nth-child(7), :nth-child(9)) { text-align: center !important; }
+#p-productTable :is(th, td):is(:nth-child(8), :nth-child(10), :nth-child(11)) { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#p-productTable tr.grand-total td { text-align: right !important; }
+</style>
 </head>
 <body>
 
@@ -7043,6 +7050,7 @@ async function idbDelete(key) {
 </div>
 
 <script>
+    function money(v) { return (parseFloat(String(v || 0).replace(/,/g, '')) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
     window.onload = async function() {
         if (!sessionStorage.getItem('loggedInUser')) { parent.go('login.html'); return; }
 
@@ -7129,19 +7137,19 @@ async function idbDelete(key) {
                     <td>${p["Warranty (Months)"] || p["Warranty Mos"] || '-'}</td>
                     <td>${p["Warranty Clause"] || '-'}</td>
                     <td>${p["QTY"] || '-'}</td>
-                    <td>${p["Rate"] || '-'}</td>
+                    <td>${money(p["Rate"])}</td>
                     <td>${p["GST %"] || p["GST Percent"] || '0'}%</td>
-                    <td>${p["PO Amount"] || '-'}</td>
-                    <td>${p["Total Amount"] || '-'}</td>
+                    <td>${money(p["PO Amount"])}</td>
+                    <td>${money(p["Total Amount"])}</td>
                 </tr>`;
             });
         }
         const sum = key => products.reduce((t, p) => t + (parseFloat(String((p && p[key]) || 0).replace(/,/g, '')) || 0), 0);
         if (products.some(p => p)) {
-            pHtml += `<tr style="font-weight:700; background:#eef3f9;">
+            pHtml += `<tr class="grand-total" style="font-weight:700; background:#eef3f9;">
                 <td colspan="9" style="text-align:right;">Grand Total</td>
-                <td>${sum("PO Amount").toFixed(2)}</td>
-                <td>${sum("Total Amount").toFixed(2)}</td>
+                <td>${money(sum("PO Amount"))}</td>
+                <td>${money(sum("Total Amount"))}</td>
             </tr>`;
         }
         pTbody.innerHTML = pHtml;
