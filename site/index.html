@@ -3671,11 +3671,21 @@ async function idbDelete(key) {
         return prefix + "0001";
     }
 
+    // The next number comes from SharePoint, so every user and PC sees the same sequence.
     async function generateAutoUID() {
-        const loginId = sessionStorage.getItem('loggedInEmail') || sessionStorage.getItem('loggedInUser') || "chandan.singh";
+        const loginId = sessionStorage.getItem('loggedInEmail') || sessionStorage.getItem('loggedInUser') || '';
         const uidInput = document.getElementById('uid');
-        const lastUID = await idbGet('simulatedDBLastUID', "CS26060014");
-        uidInput.value = generateNextUID(lastUID, loginId);
+        const prefix = generateNextUID('', loginId).slice(0, -4);
+        try {
+            const res = await fetch("https://default000090a2d8654861ba6937e8e47451.72.environment.api.powerplatform.com:443/powerautomate/automations/direct/cu/03/workflows/0b942dceb89947d6acee254bf7cd7cde/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=g79ace5je4tuxgEWuge4UlbrAQIs-ngQaoBb2BFNzw8" + '&nextPrefix=' + encodeURIComponent(prefix));
+            const data = await res.json();
+            if (!res.ok || typeof data.last !== 'string') throw new Error('HTTP ' + res.status);
+            uidInput.value = generateNextUID(data.last, loginId);
+        } catch (e) {
+            console.error('Order ID not received', e);
+            uidInput.value = '';
+            uidInput.placeholder = 'Could not get ID, reload the page';
+        }
         document.querySelectorAll('.child-parent-uid').forEach(input => { input.value = uidInput.value; });
     }
 
@@ -3763,6 +3773,18 @@ async function submitForm() {
         }
 
         const val = id => document.getElementById(id).value;
+        // Fetch again: someone else may have saved an order since this form opened.
+        await generateAutoUID();
+        if (!val('uid')) {
+            alert('Could not get an Order ID from the server. Please check your connection and try again.');
+            if (submitBtn) {
+                submitBtn.innerText = "Submit Full Order";
+                submitBtn.disabled = false;
+                submitBtn.style.pointerEvents = "auto";
+                submitBtn.style.opacity = "1";
+            }
+            return;
+        }
         const currentParentUID = val('uid'); 
         
         const products = [];
